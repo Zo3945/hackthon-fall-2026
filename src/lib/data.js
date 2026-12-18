@@ -1,7 +1,7 @@
 // Loads the pond data (recorded + live) and reads values at any moment.
 
-// TDS is last: only AlanT has it, so the recorded data just reads it as missing
-export const COLS = ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir', 'TDS'];
+// the last four only come from AlanT, so the recorded data just reads them as missing
+export const COLS = ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir', 'TDS', 'NO3', 'NH3', 'Phycoc'];
 const COUNTED = ['Rain', 'Lightning']; // these get added up per hour, the rest get averaged
 export const HOUR = 3600000;
 
@@ -12,7 +12,12 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 const LIMITS = {
   Temp: [0, 40], DOpct: [1, 200], Turb: [0.05, 1000], pH: [4, 10],
   Cond: [50, 3000], TDS: [1, 5000], WindSpeed: [0, 150], AirTemp: [-30, 45], WindDir: [0, 360],
+  // nitrate over 100 mg/L would be extreme for a pond, so treat it as an uncalibrated sensor
+  NO3: [0, 100], NH3: [0, 200], Phycoc: [0, 280000],
 };
+
+// a whole week of exactly 0 means the sensor isn't hooked up yet, not a clean pond
+const HIDE_IF_ALL_ZERO = ['NH3', 'Phycoc'];
 
 const MAX_REACH = 400; // how many hours we'll look for a reading to cover a gap
 
@@ -99,6 +104,9 @@ export function readFrame(series, pos, norm) {
     turb: series.val('Turb', pos),
     ph: series.val('pH', pos),
     tds: series.val('TDS', pos), // total dissolved solids, mg/L (AlanT only)
+    no3: series.val('NO3', pos), // nitrate, mg/L
+    nh3: series.val('NH3', pos), // ammonia, mg/L
+    algae: series.val('Phycoc', pos), // blue-green algae, cells/mL
     cond: series.val('Cond', pos), // conductivity = salt and minerals in the water
     rain: series.val('Rain', pos) ?? 0,
     lightning: series.col('Lightning')[hour] ?? 0, // strikes this hour
@@ -154,7 +162,7 @@ export async function fetchLive() {
       }
     }
   };
-  add(water, ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'TDS'], true);
+  add(water, ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'TDS', 'NO3', 'NH3', 'Phycoc'], true);
   add(weather, ['Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir'], false);
   if (!Number.isFinite(lo)) throw new Error('no live water data');
 
@@ -181,6 +189,11 @@ export async function fetchLive() {
     if (ok && max - min <= 0.15) for (let k = i; k < i + 6; k++) stuck[k] = true;
   }
   stuck.forEach((s, i) => { if (s) rows[i][o] = null; });
+
+  for (const c of HIDE_IF_ALL_ZERO) {
+    const i = COLS.indexOf(c);
+    if (rows.every((r) => !r[i])) rows.forEach((r) => { r[i] = null; });
+  }
 
   return new Series({ rows, startMs: lo * HOUR, lastMs });
 }

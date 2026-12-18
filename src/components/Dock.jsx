@@ -16,6 +16,10 @@ const READINGS = [
   ['Air temperature', 'Air', (f) => f.air, (v) => `${toF(v).toFixed(0)}°F`],
   // API gives km/h, we show mph
   ['Wind', 'Wind', (f) => (f.wind == null ? null : f), (f) => `${(f.wind * 0.621).toFixed(0)} mph${f.windDir == null ? '' : ` from the ${compass(f.windDir)}`}`],
+  // AlanT's newer sensors: the last "true" hides them while they have no believable reading
+  ['Nitrate', 'Nitrate', (f) => f.no3, (v) => `${v.toFixed(1)} mg/L`, true],
+  ['Ammonia', 'Ammonia', (f) => f.nh3, (v) => `${v.toFixed(2)} mg/L`, true],
+  ['Blue-green algae', 'Algae', (f) => f.algae, (v) => `${Math.round(v).toLocaleString()} cells/mL`, true],
 ];
 
 export default function Dock({ pond }) {
@@ -49,8 +53,9 @@ export default function Dock({ pond }) {
           ))}
         </div>
         <div className="reads">
-          {READINGS.map((r) => (typeof r === 'function' ? r(view.frame) : r)).map(([label, short, get, format]) => {
+          {READINGS.map((r) => (typeof r === 'function' ? r(view.frame) : r)).map(([label, short, get, format, hideEmpty]) => {
             const v = get(view.frame);
+            if (hideEmpty && v == null) return null;
             return (
               <div key={label}>
                 <span className="long">{label}</span><span className="short">{short}</span>
