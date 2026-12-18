@@ -26,7 +26,10 @@ export default function Header({ pond }) {
         <b>{date(view.timeMs)}</b>
         <span>{time(view.timeMs)} Eastern</span>
         <div className={tag.on ? 'livetag on' : 'livetag'}>{tag.text}</div>
-        <div className="gap">{view.frame.gap ? 'Sensor offline here. Showing the last known reading.' : ''}</div>
+        <div className="gap">
+          {view.frame.swap ? 'New water sensor installed here, so some readings jump.'
+            : view.frame.gap ? 'Sensor offline here. Showing the last known reading.' : ''}
+        </div>
       </div>
     </header>
   );

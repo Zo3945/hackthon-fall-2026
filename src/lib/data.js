@@ -37,13 +37,17 @@ function fillGaps(s) {
 }
 
 export class Series {
-  constructor({ rows, startMs, lastMs }) {
+  constructor({ rows, startMs, lastMs, swapMs = null }) {
     this.rows = rows;
     this.startMs = startMs;
     this.lastMs = lastMs ?? startMs + (rows.length - 1) * HOUR;
     this.n = rows.length;
     this.cache = {};
     this.filledCache = {};
+    // when the water sensor changed (Alan -> AlanT). Gaps are never filled across it,
+    // so Alan's pH can't leak into AlanT's hours or the other way round
+    this.swapMs = swapMs;
+    this.swapAt = swapMs == null ? null : clamp(Math.floor((swapMs - startMs) / HOUR), 0, this.n);
   }
 
   col(name) {
@@ -55,7 +59,11 @@ export class Series {
   }
 
   filled(name) {
-    return (this.filledCache[name] ||= fillGaps(this.col(name)));
+    if (!this.filledCache[name]) {
+      const s = this.col(name), k = this.swapAt;
+      this.filledCache[name] = k == null ? fillGaps(s) : [...fillGaps(s.slice(0, k)), ...fillGaps(s.slice(k))];
+    }
+    return this.filledCache[name];
   }
 
   /** Value at a fractional hour, blended between the two hours around it. */
@@ -118,6 +126,8 @@ export function readFrame(series, pos, norm) {
     windX: windDir == null ? 1 : -Math.sin((windDir * Math.PI) / 180),
     timeMs: series.timeAt(pos),
     gap: series.isGap(pos),
+    // within 6 hours of the sensor swap, so the header can explain the jump
+    swap: series.swapMs != null && Math.abs(series.timeAt(pos) - series.swapMs) <= 6 * HOUR,
   };
 }
 
@@ -136,12 +146,19 @@ export async function fetchLive() {
     if (!r.ok) throw new Error(`${station} ${r.status}`);
     return r.json();
   };
-  // AlanT replaced Alan in Dec 2026. Use it once it has readings, else fall back to Alan
-  const getWater = async () => {
-    const t = await get('AlanT').catch(() => []);
-    return Array.isArray(t) && t.some((rec) => typeof rec.sensors?.Temp === 'number') ? t : get('Alan');
-  };
-  const [water, weather] = await Promise.all([getWater(), get('Odin').catch(() => [])]);
+  // AlanT replaced Alan in Dec 2026. Join them: Alan up to when AlanT starts, AlanT after.
+  // Once AlanT has a full week, Alan falls out of the 7-day window by itself
+  const [newer, older, weather] = await Promise.all([
+    get('AlanT').catch(() => []), get('Alan').catch(() => []), get('Odin').catch(() => []),
+  ]);
+  const hasTemp = (recs) => Array.isArray(recs) && recs.some((rec) => typeof rec.sensors?.Temp === 'number');
+  let water = hasTemp(older) ? older : [], swapMs = null;
+  if (hasTemp(newer)) {
+    const firstNew = Math.min(...newer.map((rec) => Date.parse(rec.time)).filter((ms) => !Number.isNaN(ms)));
+    const before = water.filter((rec) => Date.parse(rec.time) < firstNew);
+    if (before.length) swapMs = firstNew;
+    water = [...before, ...newer];
+  }
 
   const buckets = new Map();
   let lo = Infinity, hi = -Infinity, lastMs = 0;
@@ -195,7 +212,7 @@ export async function fetchLive() {
     if (rows.every((r) => !r[i])) rows.forEach((r) => { r[i] = null; });
   }
 
-  return new Series({ rows, startMs: lo * HOUR, lastMs });
+  return new Series({ rows, startMs: lo * HOUR, lastMs, swapMs });
 }
 
 /** The big moments in the record, for the "Jump to" buttons. */
