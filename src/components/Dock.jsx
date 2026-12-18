@@ -7,7 +7,10 @@ const READINGS = [
   ['Water temperature', 'Water', (f) => f.temp, (v) => `${toF(v).toFixed(0)}°F (${v.toFixed(1)}°C)`],
   ['Oxygen', 'Oxygen', (f) => f.doPct, (v) => `${v.toFixed(0)}% saturated`],
   ['Cloudiness', 'Cloudiness', (f) => f.turb, cloudiness],
-  ['Acidity (pH)', 'pH', (f) => f.ph, (v) => v.toFixed(1)],
+  // AlanT has no pH sensor, so this spot shows dissolved solids when pH is missing
+  (f) => (f.ph == null && f.tds != null
+    ? ['Dissolved solids', 'Solids', (g) => g.tds, (v) => `${v.toFixed(0)} mg/L`]
+    : ['Acidity (pH)', 'pH', (g) => g.ph, (v) => v.toFixed(1)]),
   ['Salt in the water', 'Salt', (f) => f.cond, (v) => `${saltiness(v)} (${v.toFixed(0)} µS/cm)`],
   ['Rain or snow this hour', 'Rain/snow', (f) => f.rain, (v) => (v < 0.05 ? 'None' : `${v.toFixed(1)} mm`)],
   ['Air temperature', 'Air', (f) => f.air, (v) => `${toF(v).toFixed(0)}°F`],
@@ -46,7 +49,7 @@ export default function Dock({ pond }) {
           ))}
         </div>
         <div className="reads">
-          {READINGS.map(([label, short, get, format]) => {
+          {READINGS.map((r) => (typeof r === 'function' ? r(view.frame) : r)).map(([label, short, get, format]) => {
             const v = get(view.frame);
             return (
               <div key={label}>

@@ -1,6 +1,7 @@
 // Loads the pond data (recorded + live) and reads values at any moment.
 
-export const COLS = ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir'];
+// TDS is last: only AlanT has it, so the recorded data just reads it as missing
+export const COLS = ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir', 'TDS'];
 const COUNTED = ['Rain', 'Lightning']; // these get added up per hour, the rest get averaged
 export const HOUR = 3600000;
 
@@ -10,7 +11,7 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 // anything outside these is a broken sensor, not the pond
 const LIMITS = {
   Temp: [0, 40], DOpct: [1, 200], Turb: [0.05, 1000], pH: [4, 10],
-  Cond: [50, 3000], WindSpeed: [0, 150], AirTemp: [-30, 45], WindDir: [0, 360],
+  Cond: [50, 3000], TDS: [1, 5000], WindSpeed: [0, 150], AirTemp: [-30, 45], WindDir: [0, 360],
 };
 
 const MAX_REACH = 400; // how many hours we'll look for a reading to cover a gap
@@ -97,6 +98,7 @@ export function readFrame(series, pos, norm) {
     doPct: series.val('DOpct', pos),
     turb: series.val('Turb', pos),
     ph: series.val('pH', pos),
+    tds: series.val('TDS', pos), // total dissolved solids, mg/L (AlanT only)
     cond: series.val('Cond', pos), // conductivity = salt and minerals in the water
     rain: series.val('Rain', pos) ?? 0,
     lightning: series.col('Lightning')[hour] ?? 0, // strikes this hour
@@ -152,7 +154,7 @@ export async function fetchLive() {
       }
     }
   };
-  add(water, ['Temp', 'DOpct', 'Turb', 'pH', 'Cond'], true);
+  add(water, ['Temp', 'DOpct', 'Turb', 'pH', 'Cond', 'TDS'], true);
   add(weather, ['Rain', 'WindSpeed', 'AirTemp', 'Lightning', 'WindDir'], false);
   if (!Number.isFinite(lo)) throw new Error('no live water data');
 
