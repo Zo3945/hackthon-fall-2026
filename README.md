@@ -19,11 +19,12 @@ Built in five hours for the Pace Coding Club Friday the 13th Hackathon (November
 ## Where the data comes from
 
 [Blue CoLab](https://github.com/bluecolab/data-repo) at Pace runs two stations at the pond:
-- **Alan:** sensors in the water
+- **AlanT:** sensors in the water. It replaced the old **Alan** station in December 2026.
 - **Odin:** a weather station on the shore
 
-- **Live mode** pulls the last 7 days from the Blue CoLab API.
-- **Replay mode** uses `public/data/pond.json`: 3,601 hourly readings from February 1 to July 1, 2026, cleaned with `scripts/prep_data.py`.
+- **Live mode** pulls the last 7 days from the Blue CoLab API. It uses AlanT, and falls back to Alan if AlanT has no readings.
+- **Replay mode** uses `public/data/pond.json`: 3,601 hourly readings from February 1 to July 1, 2026, recorded by Alan and cleaned with `scripts/prep_data.py`.
+- AlanT has no pH sensor, so live mode shows **dissolved solids** in pH's place. Replay still shows pH.
 
 ## Run it
 

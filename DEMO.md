@@ -57,6 +57,6 @@ Click **Live now**.
 
 ## Numbers to have ready
 
-- Live data: last 7 days from the Blue CoLab API, stations Alan (water) and Odin (weather).
-- Recorded data: 3,601 hourly readings, February 1 to July 1, 2026.
-- Columns used: temperature, dissolved oxygen, turbidity, pH, conductivity, plus rain, wind, air temperature and lightning strikes.
+- Live data: last 7 days from the Blue CoLab API, stations AlanT (water, replaced Alan in December 2026) and Odin (weather).
+- Recorded data: 3,601 hourly readings from Alan, February 1 to July 1, 2026.
+- Columns used live: temperature, dissolved oxygen, turbidity, dissolved solids, conductivity, plus rain, wind, air temperature and lightning strikes. Replay uses pH instead of dissolved solids, since AlanT has no pH sensor.
