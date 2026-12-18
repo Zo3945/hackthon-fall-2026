@@ -126,7 +126,12 @@ export async function fetchLive() {
     if (!r.ok) throw new Error(`${station} ${r.status}`);
     return r.json();
   };
-  const [water, weather] = await Promise.all([get('Alan'), get('Odin').catch(() => [])]);
+  // AlanT replaced Alan in Dec 2026. Use it once it has readings, else fall back to Alan
+  const getWater = async () => {
+    const t = await get('AlanT').catch(() => []);
+    return Array.isArray(t) && t.some((rec) => typeof rec.sensors?.Temp === 'number') ? t : get('Alan');
+  };
+  const [water, weather] = await Promise.all([getWater(), get('Odin').catch(() => [])]);
 
   const buckets = new Map();
   let lo = Infinity, hi = -Infinity, lastMs = 0;
