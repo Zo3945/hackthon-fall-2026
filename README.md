@@ -22,9 +22,22 @@ Built in five hours for the Pace Coding Club Friday the 13th Hackathon (November
 - **AlanT:** sensors in the water. It replaced the old **Alan** station in December 2026.
 - **Odin:** a weather station on the shore
 
-- **Live mode** pulls the last 7 days from the Blue CoLab API. It uses AlanT, and falls back to Alan if AlanT has no readings.
-- **Replay mode** uses `public/data/pond.json`: 3,601 hourly readings from February 1 to July 1, 2026, recorded by Alan and cleaned with `scripts/prep_data.py`.
-- AlanT has no pH sensor, so live mode shows **dissolved solids** in pH's place. Replay still shows pH.
+- **Live mode** pulls the last 7 days from the Blue CoLab API. It joins Alan's readings up to the swap with AlanT's after it, and says which sensor the newest reading came from.
+- **Replay mode** uses `public/data/pond.json`: every hour of 2026 so far (8,539 hours, Jan 1 to Dec 22), from Alan until Dec 17 and AlanT after. A note marks the sensor swap, and each sensor is cleaned on its own so nothing blends across it.
+- AlanT has no pH sensor, so from Dec 17 on, the site shows **dissolved solids** in pH's place.
+- Alan sent nothing from Aug 13 to Sep 4, 2026. Replay marks that stretch as "Sensor offline."
+- Wind that reads the exact same nonzero speed for 5 hours or more is a frozen sensor, so it's dropped (4 times in 2026).
+
+### Keeping old data
+
+The API only goes back 5 weeks per request, and live mode only shows 7 days, so old readings have to be saved. Run this every few weeks:
+
+```
+npm run fetch   # saves every 2026 reading to data/raw/api/ (only on your computer, not in git)
+npm run data    # rebuilds public/data/pond.json from it
+```
+
+Then commit `public/data/pond.json`.
 
 ## Run it
 
@@ -44,7 +57,8 @@ Then open http://localhost:5173.
 |---|---|
 | `npm run dev` | Starts the app locally |
 | `npm run build` | Builds the site into `dist/` |
-| `npm run data` | Rebuilds `pond.json` from the raw CSVs in `data/raw/` (needs Python 3) |
+| `npm run fetch` | Saves every 2026 reading from the API to `data/raw/api/` (needs Python 3) |
+| `npm run data` | Rebuilds `pond.json` from those saved readings |
 
 ## Files
 
@@ -56,7 +70,8 @@ src/lib/audio.js       makes the music
 src/lib/creatures.js   what each animal says when clicked
 src/lib/health.js      the plain-words mood line
 src/components/        header, controls, compass, popups
-scripts/prep_data.py   cleans the raw data
+scripts/fetch_year.py  saves the raw readings from the API
+scripts/prep_data.py   cleans them into hourly replay data
 ```
 
 ## Hosting

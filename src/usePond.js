@@ -46,6 +46,7 @@ export function usePond(canvasRef) {
       timeMs: live && atEnd() ? eng.live.lastMs : frame.timeMs,
       liveNow: live && atEnd(),
       lastMs: eng.series.lastMs,
+      station: eng.series.station,
     });
   }, [eng]);
 

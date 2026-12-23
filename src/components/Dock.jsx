@@ -34,9 +34,9 @@ export default function Dock({ pond }) {
         </button>
         <button className="primary" aria-pressed={pond.playing} onClick={pond.togglePlay}>{pond.playing ? 'Pause' : 'Play'}</button>
         <input
-          className="scrub" type="range" min="0" max="1000" aria-label="Time"
-          value={Math.round(view.progress * 1000)}
-          onChange={(e) => pond.scrub(e.target.value / 1000)}
+          className="scrub" type="range" min="0" max="10000" aria-label="Time"
+          value={Math.round(view.progress * 10000)}
+          onChange={(e) => pond.scrub(e.target.value / 10000)}
         />
         {speed}
         <button className="sound" aria-pressed={pond.sound} aria-label={pond.sound ? 'Sound on' : 'Sound off'} onClick={pond.toggleSound}>

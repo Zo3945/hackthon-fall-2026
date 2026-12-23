@@ -25,7 +25,7 @@ Click a fish.
 
 Click **Biggest storm**.
 
-"June 26, two in the morning. 17.7 millimeters of rain in one hour, and the weather station counted three lightning strikes. The fish go deep and the geese head for the reeds."
+"July 21, eleven in the morning. 28.5 millimeters of rain in one hour, and the weather station counted 141 lightning strikes. The fish go deep and the geese head for the reeds."
 
 Click **Lowest oxygen**.
 
@@ -58,5 +58,5 @@ Click **Live now**.
 ## Numbers to have ready
 
 - Live data: last 7 days from the Blue CoLab API, stations AlanT (water, replaced Alan in December 2026) and Odin (weather).
-- Recorded data: 3,601 hourly readings from Alan, February 1 to July 1, 2026.
-- Columns used live: temperature, dissolved oxygen, turbidity, dissolved solids, conductivity, plus rain, wind, air temperature and lightning strikes. Replay uses pH instead of dissolved solids, since AlanT has no pH sensor.
+- Recorded data: 8,539 hourly readings, January 1 to December 22, 2026. Alan until Dec 17, AlanT after.
+- Columns used live: temperature, dissolved oxygen, turbidity, dissolved solids, conductivity, plus rain, wind, air temperature and lightning strikes. Before Dec 17 (Alan) the site shows pH instead of dissolved solids, since AlanT has no pH sensor.

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "fetch": "python3 scripts/fetch_year.py",
     "data": "python3 scripts/prep_data.py"
   },
   "dependencies": {

@@ -8,8 +8,9 @@ function liveTag({ mode, liveFailed, view }) {
     return { text: liveFailed ? 'Live feed unavailable. Showing the replay.' : 'Replay of recorded readings', on: false };
   }
   if (!view.liveNow) return { text: 'Looking back over the last 7 days', on: false };
-  if (Date.now() - view.lastMs > STALE_MS) return { text: `Sensor last reported at ${time(view.lastMs)}`, on: false };
-  return { text: `Live · last reading ${time(view.lastMs)}`, on: true };
+  const sensor = view.station ? `${view.station} sensor` : 'Sensor';
+  if (Date.now() - view.lastMs > STALE_MS) return { text: `${sensor} last reported at ${time(view.lastMs)}`, on: false };
+  return { text: `Live · ${sensor} · last reading ${time(view.lastMs)}`, on: true };
 }
 
 export default function Header({ pond }) {
@@ -27,7 +28,7 @@ export default function Header({ pond }) {
         <span>{time(view.timeMs)} Eastern</span>
         <div className={tag.on ? 'livetag on' : 'livetag'}>{tag.text}</div>
         <div className="gap">
-          {view.frame.swap ? 'New water sensor installed here, so some readings jump.'
+          {view.frame.swap ? 'Sensor changed here from Alan to AlanT, so some readings jump.'
             : view.frame.gap ? 'Sensor offline here. Showing the last known reading.' : ''}
         </div>
       </div>

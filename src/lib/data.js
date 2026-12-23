@@ -37,7 +37,7 @@ function fillGaps(s) {
 }
 
 export class Series {
-  constructor({ rows, startMs, lastMs, swapMs = null }) {
+  constructor({ rows, startMs, lastMs, swapMs = null, station = null }) {
     this.rows = rows;
     this.startMs = startMs;
     this.lastMs = lastMs ?? startMs + (rows.length - 1) * HOUR;
@@ -47,6 +47,7 @@ export class Series {
     // when the water sensor changed (Alan -> AlanT). Gaps are never filled across it,
     // so Alan's pH can't leak into AlanT's hours or the other way round
     this.swapMs = swapMs;
+    this.station = station; // which water sensor the newest readings come from
     this.swapAt = swapMs == null ? null : clamp(Math.floor((swapMs - startMs) / HOUR), 0, this.n);
   }
 
@@ -136,7 +137,21 @@ export async function loadHistory() {
   const r = await fetch('data/pond.json');
   if (!r.ok) throw new Error('history ' + r.status);
   const j = await r.json();
-  return new Series({ rows: j.rows, startMs: Date.parse(j.start) });
+  return new Series({ rows: j.rows, startMs: Date.parse(j.start), swapMs: j.swap ? Date.parse(j.swap) : null });
+}
+
+/** Wind at the exact same speed for 5+ hours is a frozen sensor (calm at 0 can be real): drop its speed and direction. */
+function unfreezeWind(records) {
+  if (!Array.isArray(records)) return [];
+  const out = records.map((rec) => ({ ...rec, sensors: { ...rec.sensors } }));
+  const speed = (i) => out[i].sensors?.WindSpeed;
+  for (let i = 0, j; i < out.length; i = j + 1) {
+    for (j = i; j + 1 < out.length && speed(j + 1) === speed(i);) j++;
+    if (speed(i) && Date.parse(out[j].time) - Date.parse(out[i].time) >= 5 * HOUR) {
+      for (let k = i; k <= j; k++) { delete out[k].sensors.WindSpeed; delete out[k].sensors.WindDir; }
+    }
+  }
+  return out;
 }
 
 /** Last 7 days from the Blue CoLab API, rolled up into hours. */
@@ -148,12 +163,14 @@ export async function fetchLive() {
   };
   // AlanT replaced Alan in Dec 2026. Join them: Alan up to when AlanT starts, AlanT after.
   // Once AlanT has a full week, Alan falls out of the 7-day window by itself
-  const [newer, older, weather] = await Promise.all([
+  const [newer, older, odin] = await Promise.all([
     get('AlanT').catch(() => []), get('Alan').catch(() => []), get('Odin').catch(() => []),
   ]);
+  const weather = unfreezeWind(odin);
   const hasTemp = (recs) => Array.isArray(recs) && recs.some((rec) => typeof rec.sensors?.Temp === 'number');
-  let water = hasTemp(older) ? older : [], swapMs = null;
+  let water = hasTemp(older) ? older : [], swapMs = null, station = 'Alan';
   if (hasTemp(newer)) {
+    station = 'AlanT';
     const firstNew = Math.min(...newer.map((rec) => Date.parse(rec.time)).filter((ms) => !Number.isNaN(ms)));
     const before = water.filter((rec) => Date.parse(rec.time) < firstNew);
     if (before.length) swapMs = firstNew;
@@ -212,7 +229,7 @@ export async function fetchLive() {
     if (rows.every((r) => !r[i])) rows.forEach((r) => { r[i] = null; });
   }
 
-  return new Series({ rows, startMs: lo * HOUR, lastMs, swapMs });
+  return new Series({ rows, startMs: lo * HOUR, lastMs, swapMs, station });
 }
 
 /** The big moments in the record, for the "Jump to" buttons. */
