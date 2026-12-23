@@ -109,6 +109,7 @@ export function usePond(canvasRef) {
         // keep the bubble stuck to the animal as it swims
         const hit = scene.selectedHit();
         if (hit) setInfo({ x: hit.x, y: hit.y, ...describe(hit, frame) });
+        else if (scene.hasSelection()) { scene.setSelected(null); setInfo(null); } // it left, so its reading is old news
       }
       raf = requestAnimationFrame(loop);
     };

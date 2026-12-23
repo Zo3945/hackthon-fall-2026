@@ -1,8 +1,9 @@
 // turns the readings into a plain-English mood line
 
-export function health({ temp, doPct, turb, ph, rain }) {
+export function health({ temp, doPct, turb, ph, rain, noOxygen }) {
   let score = 100;
   const issues = [];
+  if (noOxygen) issues.push('No oxygen reading we can trust here, so this leaves oxygen out.');
 
   if (doPct != null) {
     if (doPct < 40) { score -= 45; issues.push('Oxygen is very low, so fish struggle to breathe.'); }

@@ -59,8 +59,8 @@ export default function SensorProblems({ pond, onClose }) {
   const closeRef = useRef(null);
   const hist = pond.history;
 
+  useEffect(() => { closeRef.current?.focus(); }, []); // only when it opens, or focus keeps jumping back
   useEffect(() => {
-    closeRef.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

@@ -106,10 +106,14 @@ export function n01(norm, c, v) {
 export function readFrame(series, pos, norm) {
   const wind = series.val('WindSpeed', pos);
   const hour = clamp(Math.round(pos), 0, series.n - 1);
+  const gap = series.isGap(pos);
+  // oxygen can go missing by itself (stuck sensor). Don't borrow a number from days away
+  const noOxygen = !gap && series.col('DOpct')[hour] == null;
   const windDir = series.filled('WindDir')[hour]; // don't blend directions: 350 -> 10 would swing through south
   return {
     temp: series.val('Temp', pos),
-    doPct: series.val('DOpct', pos),
+    doPct: noOxygen ? null : series.val('DOpct', pos),
+    noOxygen,
     turb: series.val('Turb', pos),
     ph: series.val('pH', pos),
     tds: series.val('TDS', pos), // total dissolved solids, mg/L (AlanT only)
@@ -126,7 +130,7 @@ export function readFrame(series, pos, norm) {
     // we're looking north, so east is on the right. +1 = blowing left to right
     windX: windDir == null ? 1 : -Math.sin((windDir * Math.PI) / 180),
     timeMs: series.timeAt(pos),
-    gap: series.isGap(pos),
+    gap,
     // within 6 hours of the sensor swap, so the header can explain the jump
     swap: series.swapMs != null && Math.abs(series.timeAt(pos) - series.swapMs) <= 6 * HOUR,
   };
@@ -139,6 +143,11 @@ export async function loadHistory() {
   const j = await r.json();
   const s = new Series({ rows: j.rows, startMs: Date.parse(j.start), swapMs: j.swap ? Date.parse(j.swap) : null });
   s.issues = j.issues || []; // sensor problems found while cleaning, for the chart
+  // prep_data.py draws a line across short stuck stretches, so blank those too
+  const o = COLS.indexOf('DOpct');
+  for (const [kind, sensor, a, b] of s.issues) {
+    if (kind === 'stuck' && sensor === 'DOpct') for (let i = a; i < b; i++) s.rows[i][o] = null;
+  }
   return s;
 }
 
@@ -154,6 +163,39 @@ function unfreezeWind(records) {
     }
   }
   return out;
+}
+
+// how far off a reading must be before it can count as a glitch (same numbers as scripts/prep_data.py)
+const SPIKE_FLOORS = { Temp: 1.5, DOpct: 15, Turb: 40, pH: 0.35, Cond: 120, TDS: 100 };
+const median = (list) => {
+  const s = [...list].sort((a, b) => a - b), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Hours way off from the 5 before and after are sensor glitches. Same rule as despike() in prep_data.py,
+ *  then a straight line across the hole (or the last good reading if it's the newest hour). */
+function despike(rows, name) {
+  const c = COLS.indexOf(name), rain = COLS.indexOf('Rain'), n = rows.length;
+  const vals = rows.map((r) => r[c]);
+  const bad = vals.map((v, i) => {
+    if (v == null) return false;
+    const w = vals.slice(Math.max(0, i - 5), i + 6).filter((x) => x != null);
+    if (w.length < 4) return false;
+    const med = median(w), mad = median(w.map((x) => Math.abs(x - med))) || 1e-9;
+    if (Math.abs(v - med) <= Math.max(4 * 1.4826 * mad * 3, SPIKE_FLOORS[name])) return false;
+    // the newest hours have nothing after them to compare with. If it's been raining, murky water is probably real
+    const fresh = i >= n - 5, rained = rows.slice(Math.max(0, i - 6), i + 1).some((r) => r[rain] > 0.5);
+    return !(name === 'Turb' && fresh && rained);
+  });
+  const good = (i) => vals[i] != null && !bad[i];
+  bad.forEach((b, i) => {
+    if (!b) return;
+    let p = i, q = i;
+    while (p >= 0 && !good(p)) p--;
+    while (q < n && !good(q)) q++;
+    const hasP = p >= 0 && i - p <= 6, hasQ = q < n && q - i <= 6;
+    rows[i][c] = hasP && hasQ ? lerp(vals[p], vals[q], (i - p) / (q - p)) : hasP ? vals[p] : hasQ ? vals[q] : null;
+  });
 }
 
 /** Last 7 days from the Blue CoLab API, rolled up into hours. */
@@ -225,6 +267,10 @@ export async function fetchLive() {
     if (ok && max - min <= 0.15) for (let k = i; k < i + 6; k++) stuck[k] = true;
   }
   stuck.forEach((s, i) => { if (s) rows[i][o] = null; });
+
+  // each water sensor is checked on its own, so the jump at the swap doesn't look like a glitch
+  const cut = swapMs == null ? 0 : Math.floor(swapMs / HOUR) - lo;
+  for (const part of [rows.slice(0, cut), rows.slice(cut)]) for (const c of Object.keys(SPIKE_FLOORS)) despike(part, c);
 
   for (const c of HIDE_IF_ALL_ZERO) {
     const i = COLS.indexOf(c);

@@ -13,7 +13,7 @@ export default function App() {
   // space = play/pause
   useEffect(() => {
     const onKey = (e) => {
-      if (e.code === 'Space' && !['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) { e.preventDefault(); pond.togglePlay(); }
+      if (e.code === 'Space' && pond.started && !['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName)) { e.preventDefault(); pond.togglePlay(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

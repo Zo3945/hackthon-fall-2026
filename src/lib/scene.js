@@ -44,6 +44,8 @@ export function createScene(canvas, hooks = {}) {
   const dragonflies = Array.from({ length: 3 }, () => ({ x: Math.random(), y: Math.random(), tx: Math.random(), ty: Math.random(), wait: 0 }));
   const fireflies = Array.from({ length: 16 }, () => ({ x: Math.random(), y: Math.random(), phase: Math.random() * TAU, speed: 0.5 + Math.random() }));
   let dragonflyAlpha = 0, fireflyAlpha = 0;
+  // these speed up with wind or oxygen, so add a bit each frame. T * speed would jump whenever the speed changes
+  let cloudDrift = 0, wavePhase = 0, reedPhase = 0, goosePhase = 0, fishBob = 0, tailPhase = 0;
   let dropDebt = 0, flash = 0, bolt = null, nextStrike = 0;
   const stars = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random() * 0.8, size: 0.6 + Math.random() * 1.3, phase: Math.random() * TAU }));
   const gusts = [];
@@ -130,6 +132,10 @@ export function createScene(canvas, hooks = {}) {
 
     // we face north, so a west wind blows left to right
     const windX = f.windX ?? 1, windSign = windX >= 0 ? 1 : -1;
+    cloudDrift += windSign * (0.004 + windN * 0.012) * dt;
+    wavePhase += windSign * (0.5 + windN * 1.6) * dt;
+    reedPhase += (0.8 + windN * 2) * dt;
+    goosePhase += (1 + windN * 2) * dt;
 
     // stars on clear nights
     const starry = clamp(1 - day / 0.3, 0, 1) * (1 - rainN);
@@ -171,7 +177,7 @@ export function createScene(canvas, hooks = {}) {
       const shade = Math.round(58 - stormN * 22);
       g.fillStyle = `rgba(${shade - 12},${shade - 6},${shade + 6},${Math.min(0.92, 0.35 + rainN * 0.55)})`;
       for (let i = 0; i < 9; i++) {
-        const cx = (((((i * 0.137 + windSign * T * (0.004 + windN * 0.012)) % 1.3) + 1.3) % 1.3) - 0.15) * W; // drift with the wind
+        const cx = (((((i * 0.137 + cloudDrift) % 1.3) + 1.3) % 1.3) - 0.15) * W; // drift with the wind
         const cy = horizon * (0.06 + (0.2 + stormN * 0.15) * ((i * 0.61) % 1));
         g.beginPath();
         g.ellipse(cx, cy, W * 0.2, horizon * 0.15, 0, 0, TAU);
@@ -221,7 +227,7 @@ export function createScene(canvas, hooks = {}) {
       g.lineWidth = 1.5 * DPR; g.beginPath();
       const y0 = horizon + (H - horizon) * (0.02 + L * 0.06);
       for (let x = 0; x <= W; x += 8 * DPR) {
-        const y = y0 + Math.sin(x * 0.006 * (1 + L * 0.3) - windSign * T * (0.5 + windN * 1.6) * (1 + L * 0.2)) * amp * (0.4 + L * 0.25) + Math.sin(x * 0.017 + T * 1.3) * amp * 0.18;
+        const y = y0 + Math.sin(x * 0.006 * (1 + L * 0.3) - wavePhase * (1 + L * 0.2)) * amp * (0.4 + L * 0.25) + Math.sin(x * 0.017 + T * 1.3) * amp * 0.18;
         if (x) g.lineTo(x, y); else g.moveTo(x, y);
       }
       g.stroke();
@@ -280,7 +286,7 @@ export function createScene(canvas, hooks = {}) {
     // reeds bend with the wind
     for (const r of reeds) {
       const bx = r.x * W, by = horizon + H * 0.014, len = r.h * H;
-      const bend = (Math.sin(T * (0.8 + windN * 2) + r.phase) * (0.15 + windN * 0.6) + windN * 0.9 * windX) * len * 0.35;
+      const bend = (Math.sin(reedPhase + r.phase) * (0.15 + windN * 0.6) + windN * 0.9 * windX) * len * 0.35;
       g.strokeStyle = rgb(mix(mix([24, 52, 34], [78, 128, 64], day), mix([70, 60, 44], [176, 152, 104], day), chill)); g.lineWidth = 2.2 * DPR; g.lineCap = 'round'; // green -> tan when cold
       g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx, by - len * 0.5, bx + bend, by - len); g.stroke();
       if (r.head) {
@@ -341,7 +347,7 @@ export function createScene(canvas, hooks = {}) {
         if (gz.x < 0.14) gz.dir = 1;
       }
       const s = H * 0.024 * gz.size;
-      const py = horizon + H * 0.012 + Math.sin(T * (1 + windN * 2) + gz.phase) * amp * 0.2 - (1 - gz.here) * H * 0.3;
+      const py = horizon + H * 0.012 + Math.sin(goosePhase + gz.phase) * amp * 0.2 - (1 - gz.here) * H * 0.3;
       drawGoose(gz.x * W, py, s, gz.dir, shelter && !moving, moving && gz.here > 0.9, day, gz.here);
       if (gz.here > 0.5) hits.push({ kind: 'goose', id: i, sheltering: shelter, x: gz.x * W, y: py - s * 0.6, r: s * 2.2 });
     });
@@ -376,6 +382,8 @@ export function createScene(canvas, hooks = {}) {
     // fish: lively with oxygen, gasping at the top without it
     const energy = clamp(doN, 0.12, 1);
     const gasping = (f.doPct ?? 90) < 40;
+    fishBob += (gasping ? 3 : 1.4) * dt;
+    tailPhase += (2.5 + energy * 3.5) * dt;
     // where real pond fish would hang out. 0 = surface, 1 = bottom
     const place = gasping ? { kind: 'surface', top: 0.08, bottom: 0.2, speed: 0.3 }
       : waterTemp < 8 ? { kind: 'cold', top: 0.75, bottom: 1, speed: 0.35 } // deep water is warmest in winter
@@ -392,10 +400,10 @@ export function createScene(canvas, hooks = {}) {
       if (fi.x < -0.08) fi.x = 1.08;
       const targetY = (0.04 + lerp(place.top, place.bottom, (fi.row * 0.618) % 1) * 0.96) * floor;
       fi.y += (targetY - fi.y) * dt * 0.6;
-      const bob = Math.sin(T * (gasping ? 3 : 1.4) + fi.phase) * (gasping ? 0.006 : 0.012);
+      const bob = Math.sin(fishBob + fi.phase) * (gasping ? 0.006 : 0.012);
       const px = fi.x * W, py = horizon + (H - horizon) * (fi.y + bob);
       const s = H * 0.028 * fi.size, dir = fi.vx > 0 ? 1 : -1;
-      const tail = Math.sin(T * (2.5 + energy * 3.5) + fi.phase) * 0.45;
+      const tail = Math.sin(tailPhase + fi.phase) * 0.45;
       const body = mix(mix([255, 140, 60], [255, 200, 120], fi.tint), water, 0.08 + (1 - energy) * 0.45);
       g.save(); g.translate(px, py); g.scale(dir, 1); g.globalAlpha = 0.95 - turbN * 0.45;
       g.fillStyle = rgb(body);
@@ -481,6 +489,7 @@ export function createScene(canvas, hooks = {}) {
     pulse: (note, vol) => { if (pulses.length < 40) pulses.push({ x: clamp((note - 42) / 46, 0.06, 0.94), r: 4 * DPR, a: Math.min(1, vol * 5) }); },
     setSelected: (hit) => { selected = hit && { kind: hit.kind, id: hit.id }; },
     selectedHit: () => toCss(selectedHit),
+    hasSelection: () => selected != null,
     draw, hitTest, destroy: () => window.removeEventListener('resize', resize),
   };
 }
