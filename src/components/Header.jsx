@@ -10,7 +10,8 @@ function liveTag({ mode, liveFailed, view }) {
   if (!view.liveNow) return { text: 'Looking back over the last 7 days', on: false };
   const sensor = view.station ? `${view.station} sensor` : 'Sensor';
   if (Date.now() - view.lastMs > STALE_MS) return { text: `${sensor} last reported at ${time(view.lastMs)}`, on: false };
-  return { text: `Live · ${sensor} · last reading ${time(view.lastMs)}`, on: true };
+  // Blue CoLab posts each reading ~15 min after it's taken, so say so before the gap looks broken
+  return { text: `Live · ${sensor} · last reading ${time(view.lastMs)}`, on: true, note: 'Readings arrive about 15 min after they\'re taken.' };
 }
 
 export default function Header({ pond }) {
@@ -27,6 +28,7 @@ export default function Header({ pond }) {
         <b>{date(view.timeMs)}</b>
         <span>{time(view.timeMs)} Eastern</span>
         <div className={tag.on ? 'livetag on' : 'livetag'}>{tag.text}</div>
+        {tag.note && <div className="livenote">{tag.note}</div>}
         <div className="gap">
           {view.frame.swap ? 'Sensor changed here from Alan to AlanT, so some readings jump.'
             : view.frame.gap ? 'Sensor offline here. Showing the last known reading.' : ''}

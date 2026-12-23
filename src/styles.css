@@ -12,6 +12,7 @@ body { background:#06161d; color:var(--ink); font-family:-apple-system,BlinkMacS
 .date b { display:block; font-size:clamp(20px,2.4vw,30px); font-weight:600; }
 .date span { color:var(--ink2); font-size:14px; }
 .livetag { font-size:13px; margin-top:6px; color:var(--ink2); }
+.livenote { font-size:12px; margin-top:2px; color:var(--ink2); opacity:.75; }
 .livetag.on { color:#ff8f8f; font-weight:600; }
 .livetag.on::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:#ff5a5a; margin-right:6px; animation:pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity:.25; } }
@@ -57,7 +58,10 @@ button.primary[aria-pressed=false] { background:rgba(127,224,200,.75); }
 .theme { font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
 
 /* sensor problems chart */
-.events .problems-btn { margin-left:auto; border-color:rgba(255,190,110,.55); color:#ffd9a8; }
+.problems-btn { border-color:rgba(255,190,110,.55); color:#ffd9a8; }
+.problems-btn.in-sheet { display:none; }
+/* narrower screens: no room in the top row, so it joins the Jump to buttons */
+@media (max-width:900px) { .problems-btn.in-row { display:none; } .problems-btn.in-sheet { display:inline-block; } }
 .problems-back { position:fixed; inset:0; z-index:6; background:rgba(3,12,16,.72); display:flex; align-items:center; justify-content:center; padding:16px; }
 .problems { width:min(980px,100%); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; background:#0a232c; border:1px solid var(--line); border-radius:18px; padding:18px 20px 16px; box-shadow:0 20px 60px rgba(0,0,0,.45); }
 .problems-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
@@ -91,7 +95,8 @@ button.primary[aria-pressed=false] { background:rgba(127,224,200,.75); }
   .chart-row { grid-template-columns:58px 1fr; gap:6px; height:28px; }
   .track { height:18px; }
   .tick { font-size:10px; }
-  .events .problems-btn { margin-left:0; }
+  .problems-btn.in-row { display:none; }
+  .problems-btn.in-sheet { display:inline-block; }
 }
 
 /* phone-only bits are hidden on desktop */
@@ -110,6 +115,7 @@ button.primary[aria-pressed=false] { background:rgba(127,224,200,.75); }
   .date { text-align:left; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; }
   .date b { display:inline; font-size:13px; }
   .date span, .livetag { font-size:12px; margin:0; }
+  .livenote { font-size:11px; margin:0; flex-basis:100%; }
   .gap { min-height:0; margin:0; flex-basis:100%; }
 
   /* slim bar at the bottom; jump buttons and readings live in the More sheet */
