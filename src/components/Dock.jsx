@@ -28,6 +28,10 @@ export default function Dock({ pond }) {
   const [open, setOpen] = useState(false); // phones only: the "More" sheet
   const [problems, setProblems] = useState(false); // the sensor problems chart
   const speed = <button className="speed" onClick={pond.cycleSpeed} aria-label="Playback speed">{SPEEDS[pond.speed].label}</button>;
+  // drawn twice, CSS shows one: bottom right of the readings on desktop, next to Speed on phones
+  const problemsBtn = pond.history?.issues?.length > 0 && (
+    <button className="problems-btn" onClick={() => { setProblems(true); setOpen(false); }}>Sensor problems</button>
+  );
 
   return (
     <div className={open ? 'dock open' : 'dock'}>
@@ -66,13 +70,9 @@ export default function Dock({ pond }) {
               </div>
             );
           })}
+          {problemsBtn}
         </div>
-        <div className="sheet-speed">Speed {speed}</div>
-        {pond.history?.issues?.length > 0 && (
-          <div className="problems-row">
-            <button className="problems-btn" onClick={() => { setProblems(true); setOpen(false); }}>Sensor problems</button>
-          </div>
-        )}
+        <div className="sheet-speed">Speed {speed}{problemsBtn}</div>
       </div>
       {problems && <SensorProblems pond={pond} onClose={() => setProblems(false)} />}
     </div>
