@@ -28,10 +28,7 @@ export default function Dock({ pond }) {
   const [open, setOpen] = useState(false); // phones only: the "More" sheet
   const [problems, setProblems] = useState(false); // the sensor problems chart
   const speed = <button className="speed" onClick={pond.cycleSpeed} aria-label="Playback speed">{SPEEDS[pond.speed].label}</button>;
-  // shown in the top row on desktop, and in the More sheet on phones
-  const problemsBtn = (where) => pond.history?.issues?.length > 0 && (
-    <button className={`problems-btn ${where}`} onClick={() => { setProblems(true); setOpen(false); }}>Sensor problems</button>
-  );
+
   return (
     <div className={open ? 'dock open' : 'dock'}>
       <div className="row">
@@ -44,7 +41,6 @@ export default function Dock({ pond }) {
           value={Math.round(view.progress * 10000)}
           onChange={(e) => pond.scrub(e.target.value / 10000)}
         />
-        {problemsBtn('in-row')}
         {speed}
         <button className="sound" aria-pressed={pond.sound} aria-label={pond.sound ? 'Sound on' : 'Sound off'} onClick={pond.toggleSound}>
           <span className="long">{pond.sound ? 'Sound on' : 'Sound off'}</span>
@@ -58,7 +54,6 @@ export default function Dock({ pond }) {
           {pond.events.map((e) => (
             <button key={e.label} aria-pressed={pond.activeEvent === e.label} onClick={() => { pond.jumpTo(e.pos, e.label); setOpen(false); }}>{e.label}</button>
           ))}
-          {problemsBtn('in-sheet')}
         </div>
         <div className="reads">
           {READINGS.map((r) => (typeof r === 'function' ? r(view.frame) : r)).map(([label, short, get, format, hideEmpty]) => {
@@ -73,6 +68,11 @@ export default function Dock({ pond }) {
           })}
         </div>
         <div className="sheet-speed">Speed {speed}</div>
+        {pond.history?.issues?.length > 0 && (
+          <div className="problems-row">
+            <button className="problems-btn" onClick={() => { setProblems(true); setOpen(false); }}>Sensor problems</button>
+          </div>
+        )}
       </div>
       {problems && <SensorProblems pond={pond} onClose={() => setProblems(false)} />}
     </div>

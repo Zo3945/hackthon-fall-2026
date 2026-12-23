@@ -13,7 +13,7 @@ export const SPEEDS = [
   { hoursPerSec: 2, label: '1 day / 12 s' },
   { hoursPerSec: 0.5, label: 'Real slow' },
 ];
-const LIVE_REFRESH_MS = 120000;
+const LIVE_REFRESH_MS = 60000;
 const UI_REFRESH_MS = 120;
 
 export function usePond(canvasRef) {
@@ -116,11 +116,13 @@ export function usePond(canvasRef) {
     return () => { cancelAnimationFrame(raf); scene.destroy(); };
   }, [status, canvasRef, eng, snapshot]);
 
-  // refresh live data every 2 min (skip while the tab is hidden)
+  // refresh live data every minute, and right away when the tab comes back (skip while hidden)
   useEffect(() => {
     if (mode !== 'live') return undefined;
-    const id = setInterval(async () => {
-      if (document.hidden) return;
+    let busy = false;
+    const refresh = async () => {
+      if (document.hidden || busy) return;
+      busy = true;
       const wasAtEnd = atEnd();
       try {
         const next = await fetchLive();
@@ -128,9 +130,11 @@ export function usePond(canvasRef) {
         const shift = (next.startMs - eng.live.startMs) / 3600000;
         eng.live = next; eng.series = next;
         eng.pos = wasAtEnd ? next.n - 1 : clamp(eng.pos - shift, 0, next.n - 1);
-      } catch (err) { console.warn('Live refresh failed', err); }
-    }, LIVE_REFRESH_MS);
-    return () => clearInterval(id);
+      } catch (err) { console.warn('Live refresh failed', err); } finally { busy = false; }
+    };
+    const id = setInterval(refresh, LIVE_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', refresh); };
   }, [mode, eng]);
 
   const setSound = useCallback((on) => {
