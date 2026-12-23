@@ -137,7 +137,9 @@ export async function loadHistory() {
   const r = await fetch('data/pond.json');
   if (!r.ok) throw new Error('history ' + r.status);
   const j = await r.json();
-  return new Series({ rows: j.rows, startMs: Date.parse(j.start), swapMs: j.swap ? Date.parse(j.swap) : null });
+  const s = new Series({ rows: j.rows, startMs: Date.parse(j.start), swapMs: j.swap ? Date.parse(j.swap) : null });
+  s.issues = j.issues || []; // sensor problems found while cleaning, for the chart
+  return s;
 }
 
 /** Wind at the exact same speed for 5+ hours is a frozen sensor (calm at 0 can be real): drop its speed and direction. */

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SPEEDS } from '../usePond.js';
 import { cloudiness, compass, saltiness, toF } from '../lib/health.js';
+import SensorProblems from './SensorProblems.jsx';
 
 // [full label, short label for phones, get value, format]
 const READINGS = [
@@ -25,6 +26,7 @@ const READINGS = [
 export default function Dock({ pond }) {
   const { view, mode, connecting } = pond;
   const [open, setOpen] = useState(false); // phones only: the "More" sheet
+  const [problems, setProblems] = useState(false); // the sensor problems chart
   const speed = <button className="speed" onClick={pond.cycleSpeed} aria-label="Playback speed">{SPEEDS[pond.speed].label}</button>;
   return (
     <div className={open ? 'dock open' : 'dock'}>
@@ -51,6 +53,9 @@ export default function Dock({ pond }) {
           {pond.events.map((e) => (
             <button key={e.label} aria-pressed={pond.activeEvent === e.label} onClick={() => { pond.jumpTo(e.pos, e.label); setOpen(false); }}>{e.label}</button>
           ))}
+          {pond.history?.issues?.length > 0 && (
+            <button className="problems-btn" onClick={() => { setProblems(true); setOpen(false); }}>Sensor problems</button>
+          )}
         </div>
         <div className="reads">
           {READINGS.map((r) => (typeof r === 'function' ? r(view.frame) : r)).map(([label, short, get, format, hideEmpty]) => {
@@ -66,6 +71,7 @@ export default function Dock({ pond }) {
         </div>
         <div className="sheet-speed">Speed {speed}</div>
       </div>
+      {problems && <SensorProblems pond={pond} onClose={() => setProblems(false)} />}
     </div>
   );
 }

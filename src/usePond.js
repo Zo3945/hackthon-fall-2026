@@ -146,6 +146,7 @@ export function usePond(canvasRef) {
 
   return {
     status, mode, liveFailed, connecting, playing, speed, started, sound, events, view,
+    history: eng.hist, // the recorded year, for the sensor problems chart
     start: (withSound) => { eng.started = true; setStarted(true); if (withSound) setSound(true); },
     activeEvent,
     togglePlay: () => { setActiveEvent(null); setPlaying(!eng.playing); },

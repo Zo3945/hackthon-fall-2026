@@ -14,6 +14,7 @@ Built in five hours for the Pace Coding Club Friday the 13th Hackathon (November
 - **Rain, snow, lightning and wind:** readings from the weather station by the pond
 - **Piano:** plays the data. Warmer water raises the key, and more oxygen means more notes.
 - **Jump to buttons:** real moments from the record, like the biggest storm and the lowest oxygen
+- **Sensor problems:** a chart of every gap, stuck reading, glitch and sensor swap in the year. Tap one to jump to that moment
 - **Click any animal or cloud:** shows a fact and the reading behind it
 
 ## Where the data comes from
@@ -69,7 +70,7 @@ src/lib/scene.js       draws the pond
 src/lib/audio.js       makes the music
 src/lib/creatures.js   what each animal says when clicked
 src/lib/health.js      the plain-words mood line
-src/components/        header, controls, compass, popups
+src/components/        header, controls, compass, popups, sensor problems chart
 scripts/fetch_year.py  saves the raw readings from the API
 scripts/prep_data.py   cleans them into hourly replay data
 ```

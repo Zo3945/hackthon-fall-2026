@@ -32,6 +32,10 @@ def hour_key(ts):
     return datetime.fromisoformat(ts.replace("Z", "+00:00")).replace(minute=0, second=0, microsecond=0)
 
 
+FROZEN = []  # (first, last) reading time of each frozen-wind stretch, for the problems chart
+IMPOSSIBLE = defaultdict(set)  # (station, column) -> hours that had a reading outside LIMITS
+
+
 def unfreeze_wind(rows, columns, min_hours=5):
     """Wind at the exact same speed for 5+ hours is a frozen sensor (calm at 0 can be real).
     Blank the speed and direction of those readings. Returns how many were blanked."""
@@ -46,6 +50,7 @@ def unfreeze_wind(rows, columns, min_hours=5):
             for k in range(i, j + 1):
                 rows[k][w] = rows[k][d] = None
             blanked += j - i + 1
+            FROZEN.append((rows[i][0], rows[j][0]))
         i = j + 1
     return blanked
 
@@ -67,6 +72,7 @@ def read_hourly(station, cols, limits, agg, before=None):
                 continue
             lim = limits.get(c)
             if lim and not (lim[0] <= x <= lim[1]):
+                IMPOSSIBLE[(station, c)].add(k)
                 continue
             buckets[k][c].append(x)
     return {k: {c: agg[c](v) for c, v in d.items() if v} for k, d in buckets.items()}
@@ -139,16 +145,57 @@ def main():
 
     cols = {}
     floors = {"Temp": 1.5, "DOpct": 15, "Turb": 40, "pH": 0.35, "Cond": 120, "TDS": 100}
+    index = {h: i for i, h in enumerate(hours)}
 
-    def clean(c, raw):
-        if c == "DOpct":
-            raw = unstick(raw)
-        return fill_short(despike(raw, floor=floors[c]))
+    # every problem we find, for the "Sensor problems" chart: [kind, sensor, first hour, hour after last]
+    issues = []
+
+    def mark(kind, sensor, flags, offset=0):
+        """Turn per-hour True/False into stretches."""
+        start = None
+        for i, f in enumerate(list(flags) + [False]):
+            if f and start is None:
+                start = i
+            if not f and start is not None:
+                issues.append([kind, sensor, offset + start, offset + i])
+                start = None
+
+    def clean(c, raw, station, offset):
+        if not any(v is not None for v in raw):  # this station has no such sensor
+            mark("absent", c, [True] * len(raw), offset)
+            return raw
+        mark("offline", c, [v is None for v in raw], offset)
+        unstuck = unstick(raw) if c == "DOpct" else raw
+        mark("stuck", c, [a is not None and b is None for a, b in zip(raw, unstuck)], offset)
+        despiked = despike(unstuck, floor=floors[c])
+        bad = {index[h] - offset for h in IMPOSSIBLE[(station, c)] if h in index}
+        mark("glitch", c, [(a is not None and b is None) or i in bad for i, (a, b) in enumerate(zip(unstuck, despiked))], offset)
+        return fill_short(despiked)
 
     for c in WATER:
         before = [old_water.get(h, {}).get(c) for h in hours[:cut]]
         after = [new_water.get(h, {}).get(c) for h in hours[cut:]]
-        cols[c] = clean(c, before) + clean(c, after)  # each sensor cleaned on its own
+        cols[c] = clean(c, before, "Alan", 0) + clean(c, after, "AlanT", cut)  # each sensor cleaned on its own
+
+    # weather station offline, and frozen wind
+    mark("offline", "Weather", [weather.get(h, {}).get("AirTemp") is None for h in hours])
+    frozen = [False] * len(hours)
+    for a, b in FROZEN:
+        for k in range(index.get(hour_key(a), 0), index.get(hour_key(b), len(hours) - 1) + 1):
+            frozen[k] = True
+    mark("frozen", "WindSpeed", frozen)
+
+    # AlanT's newer sensors: nitrate over 100 mg/L is impossible for a pond, and ammonia/algae stuck at 0 aren't working
+    extra = read_hourly("AlanT", ["NO3", "NH3", "Phycoc"], {}, {c: mean for c in ("NO3", "NH3", "Phycoc")})
+    for c in ("NO3", "NH3", "Phycoc"):
+        mark("absent", c, [True] * cut)
+        vals = [extra.get(h, {}).get(c) for h in hours[cut:]]
+        if c == "NO3":
+            mark("unusable", c, [v is not None and not (0 <= v <= 100) for v in vals], cut)
+        elif all(not v for v in vals):
+            mark("unusable", c, [True] * len(vals), cut)
+    if swap:
+        issues.append(["swap", None, cut, cut])
     for c in ("Rain", "WindSpeed", "AirTemp"):
         raw = [weather.get(h, {}).get(c) for h in hours]
         cols[c] = fill_short(raw, 12) if c != "Rain" else [0 if v is None else v for v in raw]
@@ -168,6 +215,7 @@ def main():
         "stepHours": 1,
         "columns": COLUMNS,
         "rows": [[r(cols[c][i], 3 if c == "pH" else 2) for c in COLUMNS] for i in range(len(hours))],
+        "issues": issues,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:
