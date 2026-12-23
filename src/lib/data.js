@@ -107,8 +107,8 @@ export function readFrame(series, pos, norm) {
   const wind = series.val('WindSpeed', pos);
   const hour = clamp(Math.round(pos), 0, series.n - 1);
   const gap = series.isGap(pos);
-  // oxygen can go missing by itself (stuck sensor). Don't borrow a number from days away
-  const noOxygen = !gap && series.col('DOpct')[hour] == null;
+  // stuck or offline. Oxygen changes too fast to borrow a number from days away
+  const noOxygen = series.col('DOpct')[hour] == null;
   const windDir = series.filled('WindDir')[hour]; // don't blend directions: 350 -> 10 would swing through south
   return {
     temp: series.val('Temp', pos),
@@ -173,17 +173,20 @@ const median = (list) => {
 };
 
 /** Hours way off from the 5 before and after are sensor glitches. Same rule as despike() in prep_data.py,
- *  then a straight line across the hole (or the last good reading if it's the newest hour). */
-function despike(rows, name) {
+ *  then a straight line across the hole. */
+function despike(rows, name, stillGoing) {
   const c = COLS.indexOf(name), rain = COLS.indexOf('Rain'), n = rows.length;
   const vals = rows.map((r) => r[c]);
   const bad = vals.map((v, i) => {
     if (v == null) return false;
+    // newest hours: show what the sensor says until 2 more readings are in, or every sudden change would get hidden.
+    // older hours (or a sensor that got replaced) won't get any more readings, so don't wait
+    if (stillGoing && i >= n - 5 && vals.slice(i + 1).filter((x) => x != null).length < 2) return false;
     const w = vals.slice(Math.max(0, i - 5), i + 6).filter((x) => x != null);
     if (w.length < 4) return false;
     const med = median(w), mad = median(w.map((x) => Math.abs(x - med))) || 1e-9;
     if (Math.abs(v - med) <= Math.max(4 * 1.4826 * mad * 3, SPIKE_FLOORS[name])) return false;
-    // the newest hours have nothing after them to compare with. If it's been raining, murky water is probably real
+    // newer hours have less after them to compare with. If it's been raining, murky water is probably real
     const fresh = i >= n - 5, rained = rows.slice(Math.max(0, i - 6), i + 1).some((r) => r[rain] > 0.5);
     return !(name === 'Turb' && fresh && rained);
   });
@@ -270,7 +273,10 @@ export async function fetchLive() {
 
   // each water sensor is checked on its own, so the jump at the swap doesn't look like a glitch
   const cut = swapMs == null ? 0 : Math.floor(swapMs / HOUR) - lo;
-  for (const part of [rows.slice(0, cut), rows.slice(cut)]) for (const c of Object.keys(SPIKE_FLOORS)) despike(part, c);
+  for (const c of Object.keys(SPIKE_FLOORS)) {
+    despike(rows.slice(0, cut), c, false);
+    despike(rows.slice(cut), c, true);
+  }
 
   for (const c of HIDE_IF_ALL_ZERO) {
     const i = COLS.indexOf(c);
